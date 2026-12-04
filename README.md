@@ -21,14 +21,50 @@ Contêiner Docker no Mac com PHP 8.2.35 e Composer, para testar vibecode no VS Co
     chmod +x up.sh    # só na primeira vez
     ./up.sh
 
+## Proteger o Mac (antes de conectar)
+
+No VS Code do Mac: `Cmd+Shift+P` > **Preferences: Open User Settings (JSON)**. Adicione dentro das chaves `{ }`, separando com vírgula das configurações já existentes:
+
+    "dev.containers.copyGitConfig": false,
+    "dev.containers.gitCredentialHelperConfigLocation": "none",
+    "remote.autoForwardPorts": false,
+    "remote.restoreForwardedPorts": false
+
+| Configuração | Efeito |
+|---|---|
+| `copyGitConfig: false` | Não copia o `.gitconfig` do Mac para o contêiner |
+| `gitCredentialHelperConfigLocation: "none"` | Não configura o repasse das credenciais Git |
+| `autoForwardPorts: false` | Não encaminha portas automaticamente |
+| `restoreForwardedPorts: false` | Não restaura portas encaminhadas antes |
+
+Salve, feche o VS Code (`Cmd+Q`) e, antes de cada sessão, esvazie o agente SSH no terminal do Mac:
+
+    ssh-add -D
+    ssh-add -l    # não deve listar chaves
+
+Se o contêiner já tinha sido conectado antes, recrie-o (o código é mantido):
+
+    docker compose down
+    ./up.sh
+
+Essas opções reduzem o risco, mas não eliminam a ponte entre o VS Code e o contêiner.
+
 ## Conectar o VS Code
 
-1. Nas configurações, desligue `dev.containers.copyGitConfig` e defina `dev.containers.gitCredentialHelperConfigLocation` como `none`.
-2. No terminal do Mac, rode `ssh-add -D` (remove as chaves carregadas no agente SSH).
-3. `Cmd+Shift+P` > **Dev Containers: Attach to Running Container** > `sandbox-php`.
-4. Abra a pasta `/app`.
+1. `Cmd+Shift+P` > **Dev Containers: Attach to Running Container** > `sandbox-php`.
+2. Abra a pasta `/app`.
 
-Para conferir se está dentro do contêiner, rode no terminal do VS Code `cat /etc/os-release`. Deve aparecer Debian.
+## Conferir o isolamento
+
+No terminal do VS Code, dentro do contêiner:
+
+    cat /etc/os-release       # deve aparecer Debian
+    ls /Users                 # não deve existir
+    ls -l /var/run/docker.sock   # não deve existir
+    echo "SSH=$SSH_AUTH_SOCK"    # ideal: vazio
+    git config --show-origin --get-all credential.helper   # sem retorno
+
+Se `SSH=` mostrar um caminho, rode `ssh-add -l`: não deve listar nenhuma chave. Se aparecer um `credential.helper`, remova com `git config --global --unset-all credential.helper` e confira de novo.
 
 ## Configurar o Cline
 
